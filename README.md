@@ -51,18 +51,56 @@ python main.py
 
 Output:
 ```
-[ISteamApps] #apps = 107911
-[IStoreService] #apps = 48792
+[ISteamApps] #apps = 116635
+[IStoreService] #apps = 54037
+[merged] #unique appIDs = 116726
 ```
 
+It also exports lists of appIDs:
+-   `data/ISteamApps_app_ids.txt`: appIDs from `ISteamApps`,
+-   `data/IStoreService_app_ids.txt`: appIDs from `IStoreService`,
+-   `data/all_app_ids.txt`: merged appIDs from both interfaces, deduplicated and sorted.
+
 Depending on the API interface, the data snapshots are different.
-As of January 9, 2021:
--   `ISteamApps` retrieves about 108k apps,
--   `IStoreService` retrieves about 49k apps.
+As of May 29, 2021:
+-   `ISteamApps` retrieves about 117k apps (116,635),
+-   `IStoreService` retrieves about 54k apps (54,037).
 
 The discrepancy is likely due to the fact that:
 -   `ISteamApps` retrieves games, DLC, software items, hardware, videos and series,
 -   `IStoreService` only retrieves games (if used with the default request arguments).
+
+## Fetching new snapshots
+
+A script `fetch.py` is provided to refresh the JSON snapshots from the API.
+It uses only the Python standard library.
+
+For `IStoreService`, set your access key as an environment variable:
+```bash
+export STEAM_API_KEY="your_access_key"
+```
+
+Then run:
+```bash
+python fetch.py
+```
+
+Options:
+-   `--interface {ISteamApps,IStoreService,all}`: which interface to fetch (default: `all`). Note that `ISteamApps/GetAppList` is deprecated,
+-   `--max-results <int>`: number of apps per `IStoreService` page (default: 50000, the maximum).
+
+Pagination is handled with the `last_appid` cursor and the `have_more_results` flag.
+Each page is written to `data/IStoreService.json`, `data/IStoreService_page_2.json`, etc.,
+and stale page files from a previous fetch are removed.
+
+## Tests
+
+Tests validate the JSON snapshot schema and check that `main.py` runs end-to-end:
+```bash
+python -m unittest discover -s tests -v
+```
+
+They are also run automatically by the GitHub Actions workflow defined in `.github/workflows/tests.yml`.
 
 ## Unofficial API: GameDataCrunch
 
