@@ -1,49 +1,53 @@
 import json
 
 
-def load_data(api_interface_name, page_no=1):
-    if page_no == 1:
-        file_suffix = ""
-    else:
-        file_suffix = f"_page_{page_no}"
+def load_data(api_interface_name):
+    app_list = []
+    page_no = 1
 
-    fname = f"data/{api_interface_name}{file_suffix}.json"
+    while True:
+        file_suffix = "" if page_no == 1 else f"_page_{page_no}"
+        fname = f"data/{api_interface_name}{file_suffix}.json"
 
-    with open(fname, "r", encoding="utf8") as f:
-        data = json.load(f)
+        with open(fname, "r", encoding="utf8") as f:
+            data = json.load(f)
 
-    if api_interface_name == "ISteamApps":
-        app_list = data["applist"]["apps"]
-    else:
-        app_list = data["response"]["apps"]
+        if api_interface_name == "ISteamApps":
+            app_list.extend(data["applist"]["apps"])
+            have_more_results = False
+        else:
+            app_list.extend(data["response"]["apps"])
+            have_more_results = data["response"].get("have_more_results", False)
 
-    if (
-        "response" in data
-        and "have_more_results" in data["response"]
-        and data["response"]["have_more_results"]
-    ):
-        app_list += load_data(api_interface_name, page_no + 1)
+        if not have_more_results:
+            break
 
-    num_apps = len(app_list)
+        page_no += 1
 
-    if page_no == 1:
-        print(f"[{api_interface_name}] #apps = {num_apps}")
+    print(f"[{api_interface_name}] #apps = {len(app_list)}")
 
     return app_list
 
 
-def save_app_ids(app_list):
-    fname = "data/all_app_ids.txt"
-
+def save_app_ids(app_ids, fname):
     with open(fname, "w", encoding="utf8") as f:
-        for app in app_list:
-            app_id = app["appid"]
+        for app_id in app_ids:
             f.write(f"{app_id}\n")
-
-    return
 
 
 if __name__ == "__main__":
     app_list_ISA = load_data(api_interface_name="ISteamApps")
     app_list_ISS = load_data(api_interface_name="IStoreService")
-    save_app_ids(app_list_ISS)
+
+    save_app_ids(
+        [app["appid"] for app in app_list_ISA], "data/ISteamApps_app_ids.txt"
+    )
+    save_app_ids(
+        [app["appid"] for app in app_list_ISS], "data/IStoreService_app_ids.txt"
+    )
+
+    all_app_ids = sorted(
+        {app["appid"] for app in app_list_ISA} | {app["appid"] for app in app_list_ISS}
+    )
+    save_app_ids(all_app_ids, "data/all_app_ids.txt")
+    print(f"[merged] #unique appIDs = {len(all_app_ids)}")
